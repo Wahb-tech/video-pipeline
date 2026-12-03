@@ -54,12 +54,20 @@ def probe_duration(path):
 
 
 def probe_dimensions(path):
+    import json
+
     p = subprocess.run([
-        "ffprobe", "-v", "error", "-select_streams", "v:0",
-        "-show_entries", "stream=width,height", "-of", "csv=s=x:p=0", str(path)
+        "ffprobe", "-v", "error",
+        "-select_streams", "v:0",
+        "-show_entries", "stream=width,height",
+        "-of", "json", str(path)
     ], check=True, capture_output=True, text=True)
-    width, height = p.stdout.strip().split("x")
-    return int(width), int(height)
+
+    streams = json.loads(p.stdout).get("streams", [])
+    if not streams:
+        raise ValueError(f"No video stream found: {path}")
+
+    return int(streams[0]["width"]), int(streams[0]["height"])
 
 
 def choose_music_start(music, target_duration, preferred=None):
@@ -73,10 +81,24 @@ def choose_music_start(music, target_duration, preferred=None):
     return max(0.0, min(float(preferred), max_start))
 
 
+_AI_UPSCALE_FAILED = False
+
+
 def _should_ai_upscale(width, height):
     enabled = os.getenv("ENABLE_AI_UPSCALE", "").lower() in {"1", "true", "yes"}
     script = Path(os.getenv("REALESRGAN_SCRIPT", ""))
-    return enabled and script.is_file() and 600 <= width < 1000 and height > width * 1.4
+
+    if _AI_UPSCALE_FAILED or not enabled or not script.is_file():
+        return False
+
+    if not (600 <= width < 1000 and height > width * 1.4):
+        return False
+
+    try:
+        import torch
+        return torch.cuda.is_available()
+    except Exception:
+        return False
 
 
 CREATOR_STYLE_PROFILES = {
@@ -123,6 +145,7 @@ def _ai_retouch_segment(src, start, seconds, destination, seed):
 
 
 def _ai_upscale_segment(src, start, seconds, destination):
+    global _AI_UPSCALE_FAILED
     script = Path(os.getenv("REALESRGAN_SCRIPT", ""))
     timeout = int(os.getenv("AI_UPSCALE_TIMEOUT_SECONDS", "900"))
     with tempfile.TemporaryDirectory(prefix="zoop_ai_", dir=Path(destination).parent) as temp:
@@ -153,6 +176,7 @@ def _ai_upscale_segment(src, start, seconds, destination):
             print(f"Real-ESRGAN enhanced {len(output_frames)} frames")
             return True
         except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+            _AI_UPSCALE_FAILED = True
             print(f"Real-ESRGAN unavailable for this clip; using Lanczos fallback: {exc}")
             return False
 

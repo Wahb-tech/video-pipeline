@@ -49,7 +49,7 @@ def generate_plan(style, duration, clip_count, text_mode, theme="mixed_dark", co
     if not key:
         return fallback_plan(style, duration, clip_count, text_mode, theme, copy_variant)
 
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     allowed = sorted(set(THEME_PRESETS.get(theme, STYLE_PRESETS.get(style, STYLE_PRESETS["mixed"]))))
     prompt = f"""
