@@ -88,7 +88,7 @@ The score below is an internal experiment score, not ZOOP's ranking formula. It 
 
 ## Suggested next visual test
 
-- Theme: `dark_cars`
+- Theme: `dark_life`
 - Overlay: `obsession`
 - Caption: `minimal`
 
